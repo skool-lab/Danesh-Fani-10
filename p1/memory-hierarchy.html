@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>میز کار CPU | شبیه‌ساز سرعت و ظرفیت حافظه‌ها</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .task-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .task-btn { flex-direction: column; align-items: flex-start; text-align: right; width: 100%; }
+    .task-btn small { font-weight: 400; font-size: 0.78rem; color: var(--text-muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); justify-content: space-between; align-items: center; }
+    .toggle-group { display: inline-flex; background: var(--bg-main); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+    .toggle-btn { background: transparent; border: none; color: var(--text-muted); padding: 6px 12px; border-radius: 8px; font-family: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .toggle-btn.active { background: var(--accent); color: #0F172A; }
+    .power-btn { border-color: rgba(248, 113, 113, 0.5); color: #F87171; background: rgba(248, 113, 113, 0.1); }
+    .power-btn:hover { background: #F87171; color: #0F172A; border-color: #F87171; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .metric-label { font-size: 0.78rem; color: var(--text-muted); }
+    .metric-value { font-size: 1rem; font-weight: 800; color: var(--accent); margin-top: 4px; }
+    .status-log { background: var(--accent-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+    .status-dot.busy { background: #F59E0B; }
+    .layer { background: var(--bg-card); border: 2px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+    .layer.active-layer { border-color: var(--accent); background: var(--bg-card-hover); }
+    .layer.wiped { border-color: #F87171; }
+    .layer-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px; }
+    .bar-track { height: 7px; background: var(--bg-main); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.3s; }
+    .fill-speed { background: var(--accent); }
+    .fill-cap { background: #A78BFA; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; align-items: center; }
+    .chip { font-size: 0.76rem; background: var(--accent-bg); border: 1px solid var(--accent); padding: 2px 10px; border-radius: 8px; }
+    .empty-chip { font-size: 0.76rem; color: var(--text-muted); font-style: italic; }
+    .tag-volatile { background: rgba(248, 113, 113, 0.14); color: #F87171; }
+    .tag-persistent { background: rgba(16, 185, 129, 0.14); color: #10B981; }
+    .inspector { background: var(--bg-main); border-right: 4px solid var(--accent); padding: 12px 14px; border-radius: 10px; font-size: 0.88rem; color: var(--text-muted); margin-top: 12px; }
+  </style>
+</head>
+<body data-podman="p1">
+  <div class="container">
+    <header class="site-header">
+      <div>
+        <span class="badge">پودمان اول - واحد ۱</span>
+        <h1 class="site-title" style="margin-top: 6px;">میز کار CPU: سرعت و ظرفیت حافظه‌ها</h1>
+      </div>
+      <a href="../index.html#p1" class="btn">→ بازگشت به پودمان</a>
+    </header>
+
+    <main>
+      <div class="lab-box">
+        <p class="card-desc" style="margin-bottom: 14px;">یک دستور به پردازنده (CPU) بده تا ببینی داده از کدام لایه حافظه خوانده می‌شود و چقدر زمان می‌برد:</p>
+        <div class="task-grid">
+          <button class="btn task-btn" onclick="runTask('register')">
+            <span>⚡ جمع دو عدد (فوری)</span>
+            <small>داده در دستان CPU (Register) است</small>
+          </button>
+          <button class="btn task-btn" onclick="runTask('cache')">
+            <span>🔁 اجرای دستور پرکاربرد</span>
+            <small>داده روی میز کار (Cache) آماده است</small>
+          </button>
+          <button class="btn task-btn" onclick="runTask('ram')">
+            <span>🌐 باز کردن تب جدید مرورگر</span>
+            <small>داده از کشو (RAM) روی میز می‌آید</small>
+          </button>
+          <button class="btn task-btn" onclick="runTask('storage')">
+            <span>🎮 اجرای بازی سنگین</span>
+            <small>بارگذاری از انباری (SSD یا HDD)</small>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="card-desc">نوع حافظه دائمی:</span>
+            <div class="toggle-group">
+              <button id="btn-ssd" class="toggle-btn active" onclick="setStorageType('SSD')">SSD (جامد)</button>
+              <button id="btn-hdd" class="toggle-btn" onclick="setStorageType('HDD')">HDD (مغناطیسی)</button>
+            </div>
+          </div>
+          <button class="btn power-btn" onclick="powerCut()">⚡ قطع برق سیستم</button>
+        </div>
+      </div>
+
+      <section class="metrics">
+        <div class="metric-card">
+          <div class="metric-label">زمان واقعی دسترسی</div>
+          <div class="metric-value" id="metric-real">آماده</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">در مقیاس زمان انسان</div>
+          <div class="metric-value" id="metric-human">-</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">مسیر طی‌شده داده</div>
+          <div class="metric-value" id="metric-path">-</div>
+        </div>
+      </section>
+
+      <div class="status-log">
+        <div class="status-dot" id="status-dot"></div>
+        <div id="status-text">یکی از دستورهای بالا را بزن یا روی هر لایه حافظه کلیک کن تا توضیح آن را ببینی.</div>
+      </div>
+
+      <!-- لایه Register -->
+      <div class="layer" id="layer-register" onclick="inspectLayer('register')">
+        <div class="layer-head">
+          <strong>🧠 ثبات‌ها (Register) <span class="badge">در دستان CPU</span></strong>
+          <span class="badge tag-volatile">فرّار</span>
+        </div>
+        <div class="bars">
+          <div>
+            <div class="bar-label"><span>سرعت</span><span>~1 ns (فوق‌العاده)</span></div>
+            <div class="bar-track"><div class="bar-fill fill-speed" style="width:100%"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>ظرفیت</span><span>چند بایت</span></div>
+            <div class="bar-track"><div class="bar-fill fill-cap" style="width:5%"></div></div>
+          </div>
+        </div>
+        <div class="chips" id="items-register"><span class="chip">عدد ۲ و ۲</span></div>
+      </div>
+
+      <!-- لایه Cache -->
+      <div class="layer" id="layer-cache" onclick="inspectLayer('cache')">
+        <div class="layer-head">
+          <strong>⚡ حافظه نهان (Cache) <span class="badge">روی میز کار</span></strong>
+          <span class="badge tag-volatile">فرّار</span>
+        </div>
+        <div class="bars">
+          <div>
+            <div class="bar-label"><span>سرعت</span><span>~4 ns (بسیار بالا)</span></div>
+            <div class="bar-track"><div class="bar-fill fill-speed" style="width:85%"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>ظرفیت</span><span>چند مگابایت</span></div>
+            <div class="bar-track"><div class="bar-fill fill-cap" style="width:18%"></div></div>
+          </div>
+        </div>
+        <div class="chips" id="items-cache"><span class="chip">دستورهای پرتکرار</span></div>
+      </div>
+
+      <!-- لایه RAM -->
+      <div class="layer" id="layer-ram" onclick="inspectLayer('ram')">
+        <div class="layer-head">
+          <strong>🗂️ حافظه اصلی (RAM) <span class="badge">کشوی میز</span></strong>
+          <span class="badge tag-volatile">فرّار</span>
+        </div>
+        <div class="bars">
+          <div>
+            <div class="bar-label"><span>سرعت</span><span>~100 ns (بالا)</span></div>
+            <div class="bar-track"><div class="bar-fill fill-speed" style="width:60%"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>ظرفیت</span><span>۸ تا ۳۲ گیگابایت</span></div>
+            <div class="bar-track"><div class="bar-fill fill-cap" style="width:55%"></div></div>
+          </div>
+        </div>
+        <div class="chips" id="items-ram"><span class="chip">سیستم‌عامل</span><span class="chip">مرورگر</span></div>
+      </div>
+
+      <!-- لایه Storage -->
+      <div class="layer" id="layer-storage" onclick="inspectLayer('storage')">
+        <div class="layer-head">
+          <strong>💾 <span id="storage-title">حافظه جامد (SSD)</span> <span class="badge">انباری</span></strong>
+          <span class="badge tag-persistent">دائمی (غیرفرّار)</span>
+        </div>
+        <div class="bars">
+          <div>
+            <div class="bar-label"><span>سرعت</span><span id="storage-speed-text">~0.1 ms (متوسط)</span></div>
+            <div class="bar-track"><div class="bar-fill fill-speed" id="storage-speed-bar" style="width:30%"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>ظرفیت</span><span>۵۰۰ گیگ تا چند ترابایت</span></div>
+            <div class="bar-track"><div class="bar-fill fill-cap" style="width:100%"></div></div>
+          </div>
+        </div>
+        <div class="chips" id="items-storage"><span class="chip">فایل‌های بازی</span><span class="chip">عکس‌ها و فیلم‌ها</span></div>
+      </div>
+
+      <div class="inspector" id="inspector-box">
+        💡 نکته: روی هر کدام از ۴ لایه بالا کلیک کن تا نقش آن در کامپیوتر نمایش داده شود.
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let storageType = 'SSD';
+    let isBusy = false;
+
+    const layerInfo = {
+      register: 'ثبات‌ها (Register) کوچک‌ترین و سریع‌ترین حافظه داخل خود CPU هستند و فقط داده‌هایی را نگه می‌دارند که همین لحظه در حال محاسبه‌اند.',
+      cache: 'حافظه نهان (Cache) بین CPU و RAM قرار دارد تا پردازنده برای دستورهای پرتکرار مجبور نشود هر بار به RAM مراجعه کند.',
+      ram: 'حافظه اصلی (RAM) محل قرارگیری برنامه‌های در حال اجراست. سرعت خوبی دارد اما با قطع برق تمام اطلاعات آن پاک می‌شود.',
+      storage: 'حافظه جانبی (SSD یا HDD) ظرفیت بسیار زیادی دارد و با قطع برق اطلاعاتش حفظ می‌شود، اما نسبت به RAM بسیار کندتر است.'
+    };
+
+    function setStorageType(type) {
+      if (isBusy) return;
+      storageType = type;
+      document.getElementById('btn-ssd').classList.toggle('active', type === 'SSD');
+      document.getElementById('btn-hdd').classList.toggle('active', type === 'HDD');
+      document.getElementById('storage-title').textContent = type === 'SSD' ? 'حافظه جامد (SSD)' : 'هارد دیسک (HDD)';
+      document.getElementById('storage-speed-text').textContent = type === 'SSD' ? '~0.1 ms (متوسط)' : '~10 ms (کند)';
+      document.getElementById('storage-speed-bar').style.width = type === 'SSD' ? '30%' : '10%';
+    }
+
+    function clearHighlights() {
+      ['register', 'cache', 'ram', 'storage'].forEach(id => {
+        const el = document.getElementById('layer-' + id);
+        el.classList.remove('active-layer', 'wiped');
+      });
+    }
+
+    function addChip(layerId, text) {
+      const box = document.getElementById('items-' + layerId);
+      const empty = box.querySelector('.empty-chip');
+      if (empty) empty.remove();
+      if (![...box.children].some(c => c.textContent === text)) {
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.textContent = text;
+        box.appendChild(span);
+      }
+    }
+
+    function runTask(source) {
+      if (isBusy) return;
+      isBusy = true;
+      clearHighlights();
+
+      const dot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+      dot.classList.add('busy');
+
+      const configs = {
+        register: { steps: ['register'], delay: 250, real: '1 نانوثانیه', human: '۱ ثانیه', path: 'Register', chip: 'حاصل جمع: ۴', msg: 'داده در دستان CPU بود و در کسری از لحظه پردازش شد!' },
+        cache: { steps: ['cache', 'register'], delay: 400, real: '4 نانوثانیه', human: '۴ ثانیه', path: 'Cache ← Register', chip: 'دستور پرتکرار', msg: 'داده از روی میز کار (Cache) خیلی سریع به CPU رسید.' },
+        ram: { steps: ['ram', 'cache', 'register'], delay: 600, real: '100 نانوثانیه', human: '۱.۵ دقیقه', path: 'RAM ← Cache ← Register', chip: 'تب جدید مرورگر', msg: 'داده از کشوی میز (RAM) برداشته شد و از طریق Cache به CPU رسید.' },
+        storage: {
+          steps: ['storage', 'ram', 'cache', 'register'],
+          delay: storageType === 'SSD' ? 850 : 1400,
+          real: storageType === 'SSD' ? '0.1 میلی‌ثانیه' : '10 میلی‌ثانیه',
+          human: storageType === 'SSD' ? '۱ روز' : '۴ ماه!',
+          path: `${storageType} ← RAM ← Cache ← Register`,
+          chip: 'داده بازی',
+          msg: storageType === 'SSD'
+            ? 'داده از SSD بارگذاری شد؛ خیلی سریع‌تر از هارد قدیمی، اما همچنان کندتر از RAM.'
+            : 'داده از هارد دیسک مکانیکی (HDD) خوانده شد؛ به همین دلیل اجرای بازی روی HDD زمان‌بر است!'
+        }
+      };
+
+      const cfg = configs[source];
+      document.getElementById('metric-real').textContent = cfg.real;
+      document.getElementById('metric-human').textContent = cfg.human;
+      document.getElementById('metric-path').textContent = cfg.path;
+      statusText.textContent = 'در حال انتقال داده به سمت پردازنده...';
+
+      cfg.steps.forEach((step, idx) => {
+        setTimeout(() => {
+          clearHighlights();
+          document.getElementById('layer-' + step).classList.add('active-layer');
+          addChip(step, cfg.chip);
+          if (idx === cfg.steps.length - 1) {
+            dot.classList.remove('busy');
+            statusText.textContent = cfg.msg;
+            isBusy = false;
+          }
+        }, idx * cfg.delay);
+      });
+    }
+
+    function powerCut() {
+      if (isBusy) return;
+      clearHighlights();
+      ['register', 'cache', 'ram'].forEach(id => {
+        document.getElementById('layer-' + id).classList.add('wiped');
+        document.getElementById('items-' + id).innerHTML = '<span class="empty-chip">پاک شد (حافظه فرّار)</span>';
+      });
+      document.getElementById('layer-storage').classList.add('active-layer');
+      document.getElementById('status-text').textContent = '⚡ برق قطع شد! تمام اطلاعات Register، Cache و RAM پاک شدند، اما فایل‌های داخل ' + storageType + ' سالم ماندند.';
+      document.getElementById('metric-real').textContent = 'قطع برق';
+      document.getElementById('metric-human').textContent = '-';
+      document.getElementById('metric-path').textContent = 'تخلیه حافظه‌های فرّار';
+    }
+
+    function inspectLayer(id) {
+      document.getElementById('inspector-box').textContent = '💡 ' + layerInfo[id];
+    }
+  </script>
+</body>
+</html>

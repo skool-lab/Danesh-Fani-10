@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>شبیه‌ساز بزرگراه داده و تست خرابکاری</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .sec-title { font-size: 0.95rem; color: var(--accent); margin: 0 0 10px; }
+    .scenario-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .highway-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .node { background: var(--bg-main); border: 2px solid var(--border); border-radius: var(--radius); padding: 12px 10px; text-align: center; transition: 0.25s; }
+    .node-icon { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+    .node-name { font-weight: 700; font-size: 0.88rem; display: block; }
+    .node-sub { font-size: 0.75rem; color: var(--text-muted); font-family: monospace; }
+    .node.active { border-color: var(--accent); background: var(--accent-bg); transform: translateY(-2px); }
+    .node.passed { border-color: #10b981; background: rgba(16, 185, 129, 0.14); }
+    .node.broken { border-color: #f87171; background: rgba(248, 113, 113, 0.15); opacity: 0.85; }
+    .node.fault-hit { border-color: #f87171; background: rgba(248, 113, 113, 0.3); box-shadow: 0 0 12px rgba(248, 113, 113, 0.4); }
+    .status-box { background: var(--bg-main); border-right: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.9rem; line-height: 1.7; }
+    .status-box.ok { border-right-color: #10b981; }
+    .status-box.warn { border-right-color: #f59e0b; }
+    .status-box.err { border-right-color: #f87171; }
+    .trace-log { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .trace-pill { font-size: 0.78rem; padding: 3px 9px; border-radius: 99px; background: var(--bg-card); border: 1px solid var(--border); }
+    .sabotage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+    .switch-btn { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; font-size: 0.84rem; text-align: right; }
+    .switch-btn.off { border-color: #f87171; background: rgba(248, 113, 113, 0.14); color: #fecaca; }
+    .divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+  </style>
+</head>
+<body data-podman="p1">
+  <div class="container">
+    <header class="site-header">
+      <div>
+        <span class="badge">پودمان اول - واحد ۱</span>
+        <h1 class="site-title" style="margin-top: 6px;">شبیه‌ساز بزرگراه داده و تست خرابکاری</h1>
+      </div>
+      <a href="../index.html#p1" class="btn">→ بازگشت به پودمان</a>
+    </header>
+
+    <main>
+      <div class="lab-box">
+        <h2 class="sec-title">۱. انتخاب و اجرای سناریوی واقعی</h2>
+        <div class="scenario-bar">
+          <button class="btn btn-primary" data-scenario="boot">⚡ روشن شدن سیستم و BIOS</button>
+          <button class="btn" data-scenario="game">🎮 اجرای بازی سنگین</button>
+          <button class="btn" data-scenario="save">💾 ذخیره فایل روی حافظه</button>
+        </div>
+
+        <div class="highway-grid" id="highway-grid">
+          <div class="node" id="node-psu">
+            <span class="node-icon">🔌</span>
+            <span class="node-name">برق ۲۴ پین (PSU)</span>
+            <span class="node-sub">POWER SUPPLY</span>
+          </div>
+          <div class="node" id="node-cmos">
+            <span class="node-icon">🔋</span>
+            <span class="node-name">باتری CMOS / BIOS</span>
+            <span class="node-sub">CR2032</span>
+          </div>
+          <div class="node" id="node-cpu">
+            <span class="node-icon">🧠</span>
+            <span class="node-name">پردازنده (CPU)</span>
+            <span class="node-sub">SOCKET</span>
+          </div>
+          <div class="node" id="node-ram">
+            <span class="node-icon">📏</span>
+            <span class="node-name">حافظه رم (RAM)</span>
+            <span class="node-sub">DIMM SLOTS</span>
+          </div>
+          <div class="node" id="node-chipset">
+            <span class="node-icon">🔀</span>
+            <span class="node-name">چیپست (PCH)</span>
+            <span class="node-sub">DATA HUB</span>
+          </div>
+          <div class="node" id="node-pcie">
+            <span class="node-icon">🖥️</span>
+            <span class="node-name">کارت گرافیک (PCIe)</span>
+            <span class="node-sub">PCIe x16</span>
+          </div>
+          <div class="node" id="node-storage">
+            <span class="node-icon">💿</span>
+            <span class="node-name">حافظه SATA / M.2</span>
+            <span class="node-sub">SSD / HDD</span>
+          </div>
+        </div>
+
+        <div class="status-box" id="status-box">
+          <div id="status-text">یک سناریو را از بالا انتخاب کنید تا حرکت زنده برق و داده را ببینید؛ سپس با سوییچ‌های پایین قطعات را عمداً قطع کنید و نتیجه را تست بگیرید.</div>
+          <div class="trace-log" id="trace-log"></div>
+        </div>
+
+        <hr class="divider">
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+          <h2 class="sec-title" style="margin: 0;">۲. پنل تست خرابکاری (قطع/وصل عمدی قطعات)</h2>
+          <button class="btn" id="btn-reset" style="font-size: 0.8rem; padding: 6px 12px;">🔄 وصل کردن همه قطعات</button>
+        </div>
+
+        <div class="sabotage-grid" id="sabotage-grid"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const PARTS = {
+        psu: { name: "برق ۲۴ پین (PSU)", fault: "خاموشی کامل! بدون برق اصلی ۲۴ پین، هیچ ولتاژی به مادربورد نمی‌رسد و حتی فن‌ها هم نمی‌چرخند." },
+        cmos: { name: "باتری CMOS", fault: "هشدار BIOS! سیستم روشن می‌شود اما ساعت و تاریخ ریست شده و تنظیمات BIOS به حالت کارخانه برگشت." },
+        cpu: { name: "پردازنده (CPU)", fault: "توقف کامل پردازش! بدون CPU سالم در سوکت، هیچ دستوری اجرا نمی‌شود و سیستم تصویر نمی‌دهد." },
+        ram: { name: "حافظه رم (RAM)", fault: "بوق خطا و صفحه سیاه! بدون RAM، پردازنده فضایی برای بارگذاری دستورالعمل‌ها و برنامه‌ها ندارد." },
+        chipset: { name: "چیپست (PCH)", fault: "قطع ارتباط داخلی! چیپست مدیریت ترافیک پورت‌های SATA، USB و شبکه را انجام می‌دهد؛ با خرابی آن مسیر داده قفل می‌شود." },
+        pcie: { name: "کارت گرافیک (PCIe)", fault: "قطع تصویر در بازی! شیار PCIe x16 پهنای باند پردازش گرافیکی را تأمین می‌کند؛ بدون آن بازی اجرا یا نمایش داده نمی‌شود." },
+        storage: { name: "حافظه SATA / M.2", fault: "خطای ذخیره‌سازی! سیستم‌عامل یا فایل‌ها روی حافظه دائمی قرار دارند؛ با قطع آن بوت متوقف یا ذخیره فایل ناموفق می‌شود." }
+      };
+
+      const SCENARIOS = {
+        boot: {
+          title: "روشن شدن سیستم و اجرای BIOS",
+          steps: [
+            { id: "psu", label: "۱. تأمین برق ۲۴ پین" },
+            { id: "cmos", label: "۲. خواندن تنظیمات BIOS", softFail: true },
+            { id: "cpu", label: "۳. شروع تست POST توسط CPU" },
+            { id: "ram", label: "۴. بررسی حافظه موقت RAM" },
+            { id: "storage", label: "۵. بارگذاری سیستم‌عامل" }
+          ],
+          success: "✅ سیستم با موفقیت بوت شد! برق و داده‌های اولیه از پاور تا سیستم‌عامل بدون خطا عبور کردند."
+        },
+        game: {
+          title: "اجرای بازی سنگین",
+          steps: [
+            { id: "psu", label: "۱. تأمین توان مدار" },
+            { id: "storage", label: "۲. خواندن فایل‌های بازی" },
+            { id: "ram", label: "۳. بارگذاری سریع در RAM" },
+            { id: "cpu", label: "۴. پردازش منطق بازی در CPU" },
+            { id: "pcie", label: "۵. رندر تصویر در PCIe x16" }
+          ],
+          success: "✅ بازی روان اجرا شد! داده‌ها با سرعت بالا از حافظه به RAM، CPU و در نهایت کارت گرافیک منتقل شدند."
+        },
+        save: {
+          title: "ذخیره فایل روی حافظه",
+          steps: [
+            { id: "psu", label: "۱. پایداری برق سیستم" },
+            { id: "cpu", label: "۲. صدور فرمان ذخیره توسط CPU" },
+            { id: "ram", label: "۳. ارسال داده از RAM" },
+            { id: "chipset", label: "۴. مسیریابی داده در چیپست" },
+            { id: "storage", label: "۵. نوشتن نهایی روی SATA/M.2" }
+          ],
+          success: "✅ فایل با موفقیت ذخیره شد! داده از حافظه موقت (RAM) از طریق چیپست به حافظه دائمی منتقل گردید."
+        }
+      };
+
+      const brokenParts = new Set();
+      let runTimer = null;
+      let activeScenario = null;
+
+      const statusBox = document.getElementById('status-box');
+      const statusText = document.getElementById('status-text');
+      const traceLog = document.getElementById('trace-log');
+      const sabotageGrid = document.getElementById('sabotage-grid');
+      const scenarioBtns = document.querySelectorAll('[data-scenario]');
+
+      function renderSwitches() {
+        sabotageGrid.innerHTML = '';
+        Object.keys(PARTS).forEach(function (id) {
+          const isBroken = brokenParts.has(id);
+          const btn = document.createElement('button');
+          btn.className = 'btn switch-btn' + (isBroken ? ' off' : '');
+          btn.innerHTML = '<span>' + PARTS[id].name + '</span><span>' + (isBroken ? '❌ قطع' : '✅ وصل') + '</span>';
+          btn.addEventListener('click', function () {
+            if (brokenParts.has(id)) brokenParts.delete(id);
+            else brokenParts.add(id);
+            updateNodeStates();
+            renderSwitches();
+            if (activeScenario) runScenario(activeScenario);
+          });
+          sabotageGrid.appendChild(btn);
+        });
+      }
+
+      function updateNodeStates() {
+        Object.keys(PARTS).forEach(function (id) {
+          const el = document.getElementById('node-' + id);
+          el.classList.remove('active', 'passed', 'fault-hit');
+          el.classList.toggle('broken', brokenParts.has(id));
+        });
+      }
+
+      function runScenario(key) {
+        if (runTimer) clearTimeout(runTimer);
+        activeScenario = key;
+        const sc = SCENARIOS[key];
+
+        scenarioBtns.forEach(function (b) {
+          b.classList.toggle('btn-primary', b.getAttribute('data-scenario') === key);
+        });
+
+        updateNodeStates();
+        traceLog.innerHTML = '';
+        statusBox.className = 'status-box';
+        statusText.textContent = 'در حال اجرای سناریو: ' + sc.title + '...';
+
+        let i = 0;
+        let hasWarning = false;
+
+        function nextStep() {
+          if (i >= sc.steps.length) {
+            if (hasWarning) {
+              statusBox.className = 'status-box warn';
+              statusText.textContent = '⚠️ ' + PARTS.cmos.fault;
+            } else {
+              statusBox.className = 'status-box ok';
+              statusText.textContent = sc.success;
+            }
+            return;
+          }
+
+          const step = sc.steps[i];
+          const nodeEl = document.getElementById('node-' + step.id);
+          const pill = document.createElement('span');
+          pill.className = 'trace-pill';
+
+          if (brokenParts.has(step.id)) {
+            if (step.softFail) {
+              hasWarning = true;
+              nodeEl.classList.add('fault-hit');
+              pill.textContent = '⚠️ ' + step.label;
+              traceLog.appendChild(pill);
+              i++;
+              runTimer = setTimeout(nextStep, 550);
+            } else {
+              nodeEl.classList.add('fault-hit');
+              pill.textContent = '❌ توقف در: ' + step.label;
+              traceLog.appendChild(pill);
+              statusBox.className = 'status-box err';
+              statusText.textContent = '❌ اختلال در «' + PARTS[step.id].name + '»: ' + PARTS[step.id].fault;
+            }
+            return;
+          }
+
+          nodeEl.classList.add('active');
+          pill.textContent = '⚡ ' + step.label;
+          traceLog.appendChild(pill);
+
+          runTimer = setTimeout(function () {
+            nodeEl.classList.remove('active');
+            nodeEl.classList.add('passed');
+            i++;
+            nextStep();
+          }, 500);
+        }
+
+        nextStep();
+      }
+
+      scenarioBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          runScenario(btn.getAttribute('data-scenario'));
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', function () {
+        brokenParts.clear();
+        updateNodeStates();
+        renderSwitches();
+        if (activeScenario) runScenario(activeScenario);
+      });
+
+      renderSwitches();
+    });
+  </script>
+</body>
+</html>

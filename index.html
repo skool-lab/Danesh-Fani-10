@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>آزمایشگاه تعاملی دانش فنی پایه دهم</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header" id="header"></header>
+    <main id="app"></main>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const app = document.getElementById('app');
+    const header = document.getElementById('header');
+
+    function renderHome() {
+      document.body.removeAttribute('data-podman');
+      header.innerHTML = `
+        <div>
+          <h1 class="site-title">آزمایشگاه تعاملی دانش فنی پایه</h1>
+          <p class="site-subtitle">پایه دهم — رشته شبکه و نرم‌افزار رایانه</p>
+        </div>
+      `;
+
+      const cardsHtml = bookData.map(p => {
+        const totalPages = p.units.reduce((sum, u) => sum + u.pages.length, 0);
+        return `
+          <a href="#${p.id}" class="card card-clickable" data-podman="${p.id}">
+            <div>
+              <span class="badge">${p.number}</span>
+              <h2 class="card-title" style="margin-top: 10px;">${p.title}</h2>
+            </div>
+            <div class="card-desc">
+              ${totalPages > 0 ? `${totalPages} آزمایشگاه تعاملی فعال` : 'به‌زودی تکمیل می‌شود'}
+            </div>
+          </a>
+        `;
+      }).join('');
+
+      app.innerHTML = `<div class="grid">${cardsHtml}</div>`;
+    }
+
+    function renderPodman(id) {
+      const podman = bookData.find(p => p.id === id);
+      if (!podman) return renderHome();
+
+      document.body.setAttribute('data-podman', podman.id);
+      header.innerHTML = `
+        <div>
+          <span class="badge">${podman.number}</span>
+          <h1 class="site-title" style="margin-top: 6px;">${podman.title}</h1>
+        </div>
+        <a href="#" class="btn">→ بازگشت به پودمان‌ها</a>
+      `;
+
+      const unitsHtml = podman.units.map(unit => {
+        let contentHtml = '';
+        if (unit.pages.length === 0) {
+          contentHtml = `<div class="empty-state">هنوز صفحه تعاملی برای این واحد اضافه نشده است.</div>`;
+        } else {
+          contentHtml = `
+            <div class="grid">
+              ${unit.pages.map(page => `
+                <a href="${page.file}" class="card card-clickable">
+                  <div>
+                    <span class="badge">${page.tag || 'تمرین تعاملی'}</span>
+                    <h3 class="card-title" style="margin-top: 10px;">${page.title}</h3>
+                    <p class="card-desc" style="margin-top: 6px;">${page.desc || ''}</p>
+                  </div>
+                  <div style="color: var(--accent); font-size: 0.85rem; font-weight: 600;">ورود به آزمایشگاه ←</div>
+                </a>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <section class="unit-section">
+            <h2 class="unit-header">${unit.title}</h2>
+            ${contentHtml}
+          </section>
+        `;
+      }).join('');
+
+      app.innerHTML = unitsHtml;
+    }
+
+    function router() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash && bookData.some(p => p.id === hash)) {
+        renderPodman(hash);
+      } else {
+        renderHome();
+      }
+    }
+
+    window.addEventListener('hashchange', router);
+    router();
+  </script>
+</body>
+</html>

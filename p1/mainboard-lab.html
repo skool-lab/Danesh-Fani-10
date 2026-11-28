@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>آزمایشگاه نقشه هوشمند و چالش اسمبل مادربورد</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .mode-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .mb-layout { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 16px; align-items: start; }
+    .mb-panel { background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .board-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; }
+    .svg-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    #mainboard-svg { width: 100%; height: auto; display: block; user-select: none; }
+    .mb-zone { cursor: pointer; }
+    .mb-zone .zone-bg { fill: var(--bg-card); stroke: var(--border); stroke-width: 2; transition: 0.2s; }
+    .mb-zone:hover .zone-bg { fill: var(--bg-card-hover); stroke: var(--accent); stroke-width: 2.5; }
+    .mb-zone.active .zone-bg { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 3; }
+    .mb-zone.placed .zone-bg { fill: rgba(16, 185, 129, 0.2); stroke: #10b981; stroke-width: 3; }
+    .mb-zone.error .zone-bg { fill: rgba(248, 113, 113, 0.25); stroke: #f87171; stroke-width: 3; }
+    .zone-label { fill: var(--text-main); font-size: 13px; font-weight: 700; pointer-events: none; text-anchor: middle; }
+    .zone-sub { fill: var(--text-muted); font-family: monospace; font-size: 10px; pointer-events: none; text-anchor: middle; }
+    .info-title { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+    .info-en { display: block; font-family: monospace; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px; }
+    .info-box { background: var(--bg-card); border-right: 3px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 0.9rem; }
+    .info-box.warn { border-right-color: #fbbf24; }
+    .info-box strong { display: block; margin-bottom: 4px; color: var(--text-main); font-size: 0.86rem; }
+    .stats-row { display: flex; justify-content: space-between; background: var(--bg-card); padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 0.88rem; }
+    .progress-bar { height: 8px; background: var(--bg-card); border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+    .progress-fill { height: 100%; width: 0; background: #10b981; transition: width 0.3s; }
+    .parts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .part-btn { width: 100%; justify-content: space-between; text-align: right; font-size: 0.84rem; padding: 9px 10px; }
+    .part-btn.selected { background: var(--accent-bg); border-color: var(--accent); color: var(--text-main); }
+    .part-btn.done { border-color: #10b981; color: #10b981; opacity: 0.8; cursor: default; }
+    .feedback { display: none; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; margin-bottom: 12px; }
+    .feedback.show { display: block; }
+    .feedback.ok { background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; }
+    .feedback.err { background: rgba(248, 113, 113, 0.14); border: 1px solid #f87171; }
+    .hidden { display: none !important; }
+    @media (max-width: 820px) { .mb-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .parts-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body data-podman="p1">
+  <div class="container">
+    <header class="site-header">
+      <div>
+        <span class="badge">پودمان اول - واحد ۱</span>
+        <h1 class="site-title" style="margin-top: 6px;">آزمایشگاه نقشه هوشمند و چالش اسمبل مادربورد</h1>
+      </div>
+      <a href="../index.html#p1" class="btn">→ بازگشت به پودمان</a>
+    </header>
+
+    <main>
+      <div class="lab-box">
+        <div class="mode-bar" role="tablist">
+          <button class="btn btn-primary" id="tab-explore" onclick="setMode('explore')">🔍 حالت کاوش</button>
+          <button class="btn" id="tab-assemble" onclick="setMode('assemble')">🛠️ چالش اسمبل</button>
+        </div>
+
+        <div class="mb-layout">
+          <section class="mb-panel">
+            <div class="board-meta">
+              <span id="board-hint">روی هر بخش از مادربورد کلیک کنید تا کارکرد آن را ببینید.</span>
+              <span style="font-family: monospace; color: var(--accent);">ATX FORM FACTOR</span>
+            </div>
+
+            <div class="svg-wrap">
+              <svg id="mainboard-svg" viewBox="0 0 600 480" xmlns="http://www.w3.org/2000/svg">
+                <rect x="10" y="10" width="580" height="460" rx="14" fill="#0f172a" stroke="#334155" stroke-width="3" />
+                <path d="M 190 140 L 290 140 M 190 160 L 290 160 M 350 220 L 350 320 M 450 220 L 450 310" stroke="#1e293b" stroke-width="3" fill="none" />
+
+                <rect x="24" y="28" width="48" height="190" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                <text x="48" y="128" fill="#64748b" font-size="11" font-family="monospace" text-anchor="middle" transform="rotate(-90 48 128)">REAR I/O PANEL</text>
+
+                <g class="mb-zone active" data-id="cpu">
+                  <rect class="zone-bg" x="105" y="55" width="155" height="145" rx="10" />
+                  <rect x="125" y="75" width="115" height="105" rx="6" fill="none" stroke="#64748b" stroke-dasharray="4 3" stroke-width="1.5" />
+                  <text class="zone-label" x="182" y="124">سوکت پردازنده</text>
+                  <text class="zone-sub" x="182" y="144">CPU SOCKET</text>
+                </g>
+
+                <g class="mb-zone" data-id="ram">
+                  <rect class="zone-bg" x="305" y="40" width="130" height="175" rx="8" />
+                  <line x1="330" y1="52" x2="330" y2="203" stroke="#475569" stroke-width="4" />
+                  <line x1="355" y1="52" x2="355" y2="203" stroke="#475569" stroke-width="4" />
+                  <line x1="385" y1="52" x2="385" y2="203" stroke="#475569" stroke-width="4" />
+                  <line x1="410" y1="52" x2="410" y2="203" stroke="#475569" stroke-width="4" />
+                  <rect x="315" y="102" width="110" height="44" rx="6" fill="#0f172a" fill-opacity="0.88" />
+                  <text class="zone-label" x="370" y="122">اسلات‌های RAM</text>
+                  <text class="zone-sub" x="370" y="138">DIMM SLOTS</text>
+                </g>
+
+                <g class="mb-zone" data-id="atx24">
+                  <rect class="zone-bg" x="470" y="55" width="95" height="160" rx="8" />
+                  <text class="zone-label" x="517" y="130">برق ۲۴ پین</text>
+                  <text class="zone-sub" x="517" y="148">ATX 24-PIN</text>
+                </g>
+
+                <g class="mb-zone" data-id="m2">
+                  <rect class="zone-bg" x="105" y="232" width="185" height="52" rx="8" />
+                  <text class="zone-label" x="197" y="256">شیار حافظه M.2</text>
+                  <text class="zone-sub" x="197" y="274">NVMe SSD SLOT</text>
+                </g>
+
+                <g class="mb-zone" data-id="pcie">
+                  <rect class="zone-bg" x="60" y="310" width="265" height="56" rx="8" />
+                  <text class="zone-label" x="192" y="336">شیار کارت گرافیک</text>
+                  <text class="zone-sub" x="192" y="354">PCIe x16 SLOT</text>
+                </g>
+
+                <g class="mb-zone" data-id="cmos">
+                  <circle class="zone-bg" cx="155" cy="415" r="38" />
+                  <text class="zone-label" x="155" y="413" style="font-size:12px;">باتری CMOS</text>
+                  <text class="zone-sub" x="155" y="428">CR2032</text>
+                </g>
+
+                <g class="mb-zone" data-id="chipset">
+                  <rect class="zone-bg" x="355" y="295" width="115" height="115" rx="10" />
+                  <text class="zone-label" x="412" y="348">چیپست</text>
+                  <text class="zone-sub" x="412" y="366">CHIPSET / PCH</text>
+                </g>
+
+                <g class="mb-zone" data-id="sata">
+                  <rect class="zone-bg" x="495" y="295" width="75" height="125" rx="8" />
+                  <text class="zone-label" x="532" y="352">پورت SATA</text>
+                  <text class="zone-sub" x="532" y="370">STORAGE</text>
+                </g>
+              </svg>
+            </div>
+          </section>
+
+          <aside class="mb-panel">
+            <div id="panel-explore">
+              <div class="info-title" id="exp-title">سوکت پردازنده</div>
+              <span class="info-en" id="exp-en">CPU Socket</span>
+
+              <div class="info-box">
+                <strong>وظیفه اصلی:</strong>
+                <span id="exp-desc"></span>
+              </div>
+
+              <div class="info-box">
+                <strong>نکته فنی و سخت‌افزاری:</strong>
+                <span id="exp-tip"></span>
+              </div>
+
+              <div class="info-box warn">
+                <strong>نشانه خرابی یا نصب اشتباه:</strong>
+                <span id="exp-fault"></span>
+              </div>
+            </div>
+
+            <div id="panel-assemble" class="hidden">
+              <div class="stats-row">
+                <span>پیشرفت اسمبل: <strong id="stat-placed" style="color:#10b981;">0</strong> از 8</span>
+                <span>خطاها: <strong id="stat-mistakes" style="color:#f87171;">0</strong></span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+              </div>
+
+              <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:10px;">
+                ۱) یک قطعه را از لیست زیر انتخاب کنید، ۲) محل درست آن را روی نقشه مادربورد لمس کنید:
+              </p>
+
+              <div class="parts-grid" id="parts-grid"></div>
+              <div class="feedback" id="assemble-feedback"></div>
+              <button class="btn" style="width:100%; justify-content:center;" onclick="resetAssemble()">🔄 شروع مجدد چالش اسمبل</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const ZONES = {
+      cpu: {
+        title: "سوکت پردازنده (CPU Socket)",
+        en: "Central Processing Unit Socket",
+        partName: "پردازنده (CPU)",
+        desc: "محل نصب مغز رایانه است. پین‌های بسیار ظریف این سوکت، برق و مسیرهای پرسرعت داده را به پردازنده می‌رسانند.",
+        tip: "هر نسل پردازنده (مثل اینتل LGA1700 یا AMD AM5) فقط روی سوکت هم‌خوان خود نصب می‌شود.",
+        fault: "کج شدن حتی یک پین یا جا نرفتن درست پردازنده باعث می‌شود سیستم اصلاً تصویر ندهد."
+      },
+      ram: {
+        title: "اسلات‌های حافظه رم (DIMM Slots)",
+        en: "RAM / DIMM Memory Slots",
+        partName: "ماژول حافظه RAM",
+        desc: "محل نصب حافظه اصلی و موقت سیستم است که داده‌های برنامه‌های در حال اجرا را با سرعت بالا در اختیار CPU قرار می‌دهد.",
+        tip: "بریدگی (شیار) روی ماژول رم مانع نصب برعکس یا نصب اشتباه نسل‌های مختلف (مثل DDR4 در DDR5) می‌شود.",
+        fault: "جا نرفتن کامل گیره رم باعث بوق خطای مادربورد و روشن نشدن صفحه نمایش می‌شود."
+      },
+      atx24: {
+        title: "کانکتور برق اصلی ۲۴ پین",
+        en: "24-Pin ATX Main Power Connector",
+        partName: "کابل برق ۲۴ پین پاور",
+        desc: "بزرگ‌ترین کانکتور برق روی مادربورد است که ولتاژهای اصلی (۳.۳، ۵ و ۱۲ ولت) را از منبع تغذیه (پاور) به مدارهای مادربورد می‌رساند.",
+        tip: "گیره پلاستیکی آن باید کاملاً قفل شود تا در اثر لرزش جدا نشود.",
+        fault: "شل بودن این کابل باعث روشن نشدن سیستم یا خاموش شدن ناگهانی در حین کار می‌شود."
+      },
+      m2: {
+        title: "شیار حافظه پرسرعت M.2",
+        en: "M.2 NVMe SSD Slot",
+        partName: "حافظه پرسرعت M.2 SSD",
+        desc: "محل نصب مستقیم حافظه‌های SSD بسیار باریک و پرسرعت است که بدون نیاز به کابل، مستقیماً به گذرگاه PCIe متصل می‌شوند.",
+        tip: "سرعت انتقال داده در این شیار چندین برابر پورت‌های قدیمی SATA است و با یک پیچ کوچک روی برد محکم می‌شود.",
+        fault: "در صورت شناسایی نشدن، ویندوز بالا نمی‌آید و سیستم وارد محیط BIOS/UEFI می‌شود."
+      },
+      pcie: {
+        title: "شیار توسعه گرافیک (PCIe x16)",
+        en: "PCI Express x16 Expansion Slot",
+        partName: "کارت گرافیک (GPU)",
+        desc: "پرسرعت‌ترین شیار توسعه روی مادربورد است که پهنای باند عظیمی را برای نصب کارت گرافیک مجزا فراهم می‌کند.",
+        tip: "در مادربوردهای جدید معمولاً با محافظ فلزی تقویت می‌شود تا وزن کارت گرافیک به شیار آسیب نزند.",
+        fault: "خرابی یا شل بودن اتصال این شیار باعث سیاه ماندن مانیتور یا قطع تصویر در بازی و رندرینگ می‌شود."
+      },
+      cmos: {
+        title: "باتری CMOS",
+        en: "CMOS Coin Battery (CR2032)",
+        partName: "باتری سکه‌ای CR2032",
+        desc: "برق مورد نیاز برای حفظ ساعت، تاریخ سیستم و تنظیمات ذخیره شده در BIOS/UEFI را هنگام خاموش بودن رایانه تأمین می‌کند.",
+        tip: "با خارج کردن موقت این باتری به مدت چند دقیقه، تنظیمات BIOS به حالت کارخانه بازمی‌گردد.",
+        fault: "تمام شدن باتری باعث می‌شود هر بار پس از قطع برق، ساعت و تاریخ سیستم ریست شود."
+      },
+      chipset: {
+        title: "چیپست مادربورد (PCH)",
+        en: "Motherboard Chipset / Platform Controller Hub",
+        partName: "تراشه چیپست و هیت‌سینک",
+        desc: "مرکز مدیریت ترافیک داده‌ها روی مادربورد است که ارتباط بین پردازنده با پورت‌های USB، SATA، صدا و شبکه را هماهنگ می‌کند.",
+        tip: "چون در حین کار داغ می‌شود، همیشه یک هیت‌سینک (خنک‌کننده آلومینیومی) روی آن نصب است.",
+        fault: "داغ شدن بیش از حد یا سوختن چیپست باعث از کار افتادن پورت‌های USB و SATA یا کل مادربورد می‌شود."
+      },
+      sata: {
+        title: "پورت‌های SATA",
+        en: "Serial ATA Storage Ports",
+        partName: "کابل داده SATA (هارد/SSD)",
+        desc: "برای اتصال هارددیسک‌های مکانیکی (HDD)، حافظه‌های SSD دو و نیم اینچی و درایوهای نوری از طریق کابل به مادربورد به کار می‌رود.",
+        tip: "سوکت آن شکل L انگلیسی دارد تا کابل به اشتباه و برعکس جا زده نشود.",
+        fault: "خرابی کابل یا پورت SATA باعث ناپدید شدن درایو هارددیسک در ویندوز می‌شود."
+      }
+    };
+
+    let currentMode = 'explore';
+    let selectedPartId = null;
+    let placedParts = new Set();
+    let mistakes = 0;
+
+    const zoneEls = document.querySelectorAll('.mb-zone');
+    const feedbackEl = document.getElementById('assemble-feedback');
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('tab-explore').classList.toggle('btn-primary', mode === 'explore');
+      document.getElementById('tab-assemble').classList.toggle('btn-primary', mode === 'assemble');
+      document.getElementById('panel-explore').classList.toggle('hidden', mode !== 'explore');
+      document.getElementById('panel-assemble').classList.toggle('hidden', mode !== 'assemble');
+
+      zoneEls.forEach(z => z.classList.remove('active', 'error', 'placed'));
+
+      if (mode === 'explore') {
+        document.getElementById('board-hint').textContent = "روی هر بخش از مادربورد کلیک کنید تا کارکرد آن را ببینید.";
+        selectExploreZone('cpu');
+      } else {
+        document.getElementById('board-hint').textContent = "قطعه انتخاب‌شده را روی جایگاه درستش در نقشه کلیک کنید.";
+        resetAssemble();
+      }
+    }
+
+    function selectExploreZone(id) {
+      const data = ZONES[id];
+      if (!data) return;
+      zoneEls.forEach(z => z.classList.toggle('active', z.dataset.id === id));
+      document.getElementById('exp-title').textContent = data.title;
+      document.getElementById('exp-en').textContent = data.en;
+      document.getElementById('exp-desc').textContent = data.desc;
+      document.getElementById('exp-tip').textContent = data.tip;
+      document.getElementById('exp-fault').textContent = data.fault;
+    }
+
+    function renderPartsTray() {
+      const grid = document.getElementById('parts-grid');
+      grid.innerHTML = '';
+      Object.keys(ZONES).forEach(id => {
+        const btn = document.createElement('button');
+        btn.className = 'btn part-btn';
+        if (placedParts.has(id)) {
+          btn.classList.add('done');
+          btn.disabled = true;
+          btn.innerHTML = `<span>${ZONES[id].partName}</span><span>✓</span>`;
+        } else {
+          if (selectedPartId === id) btn.classList.add('selected');
+          btn.innerHTML = `<span>${ZONES[id].partName}</span><span>←</span>`;
+          btn.onclick = () => {
+            selectedPartId = id;
+            renderPartsTray();
+          };
+        }
+        grid.appendChild(btn);
+      });
+    }
+
+    function autoSelectNextPart() {
+      const remaining = Object.keys(ZONES).find(id => !placedParts.has(id));
+      selectedPartId = remaining || null;
+      renderPartsTray();
+    }
+
+    function updateStats() {
+      const total = Object.keys(ZONES).length;
+      document.getElementById('stat-placed').textContent = placedParts.size;
+      document.getElementById('stat-mistakes').textContent = mistakes;
+      document.getElementById('progress-fill').style.width = `${(placedParts.size / total) * 100}%`;
+    }
+
+    function showFeedback(type, msg) {
+      feedbackEl.className = `feedback show ${type}`;
+      feedbackEl.textContent = msg;
+    }
+
+    function handleAssembleClick(zoneId, zoneEl) {
+      if (placedParts.size === Object.keys(ZONES).length) return;
+      if (!selectedPartId) {
+        showFeedback('err', 'ابتدا یک قطعه را از لیست انتخاب کنید.');
+        return;
+      }
+      if (placedParts.has(zoneId)) {
+        showFeedback('err', `جایگاه «${ZONES[zoneId].title}» قبلاً با موفقیت اسمبل شده است.`);
+        return;
+      }
+
+      if (zoneId === selectedPartId) {
+        placedParts.add(zoneId);
+        zoneEl.classList.add('placed');
+        updateStats();
+
+        if (placedParts.size === Object.keys(ZONES).length) {
+          const accuracy = Math.round((8 / (8 + mistakes)) * 100);
+          showFeedback('ok', `🎉 عالی! تمام ۸ بخش مادربورد را با دقت ${accuracy}٪ درست اسمبل کردید.`);
+          selectedPartId = null;
+          renderPartsTray();
+        } else {
+          showFeedback('ok', `✅ درست است! «${ZONES[zoneId].partName}» در «${ZONES[zoneId].title}» نصب شد.`);
+          autoSelectNextPart();
+        }
+      } else {
+        mistakes++;
+        updateStats();
+        zoneEl.classList.add('error');
+        setTimeout(() => zoneEl.classList.remove('error'), 550);
+        showFeedback(
+          'err',
+          `❌ اشتباه! «${ZONES[selectedPartId].partName}» در «${ZONES[zoneId].title}» قرار نمی‌گیرد؛ این بخش مخصوص «${ZONES[zoneId].partName}» است.`
+        );
+      }
+    }
+
+    function resetAssemble() {
+      placedParts.clear();
+      mistakes = 0;
+      zoneEls.forEach(z => z.classList.remove('placed', 'error', 'active'));
+      feedbackEl.className = 'feedback';
+      updateStats();
+      autoSelectNextPart();
+    }
+
+    zoneEls.forEach(zoneEl => {
+      zoneEl.addEventListener('click', () => {
+        const id = zoneEl.dataset.id;
+        if (currentMode === 'explore') {
+          selectExploreZone(id);
+        } else {
+          handleAssembleClick(id, zoneEl);
+        }
+      });
+    });
+
+    selectExploreZone('cpu');
+  </script>
+</body>
+</html>
